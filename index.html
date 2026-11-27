@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#5ea939">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>MintPad WebUSB — Manette &amp; Internet pour NumWorks</title>
+<style>
+  :root {
+    --bg: #111714;
+    --panel: #18211c;
+    --panel-2: #202c25;
+    --border: #2c3e34;
+    --text: #eef5f0;
+    --muted: #8ea396;
+    --accent: #73c44b;
+    --accent-2: #92e466;
+    --accent-glow: rgba(115, 196, 75, 0.24);
+    --cyan: #38bdf8;
+    --amber: #f59e0b;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #1c2e22 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    user-select: none; -webkit-user-select: none;
+  }
+  header {
+    padding: 12px 14px;
+    background: rgba(18, 25, 21, 0.95);
+    border-bottom: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(8px);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, #529c31, #8be05a);
+    display: grid; place-items: center; color: #0b160a; font-weight: 900; font-size: 18px;
+    box-shadow: 0 0 14px var(--accent-glow);
+  }
+  .brand h1 { font-size: 16px; font-weight: 800; }
+  .brand small { display: block; color: var(--muted); font-size: 11px; }
+
+  .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  button, select {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 8px 12px; font-size: 13px; font-weight: 600; font-family: inherit;
+    cursor: pointer; transition: 0.12s ease;
+  }
+  button.primary {
+    background: linear-gradient(135deg, #5ca937, #7ad04f);
+    color: #091308; border-color: #7ad04f;
+  }
+  button.primary:active, button:active { transform: scale(0.97); }
+  button.danger { border-color: #5b2828; color: #fca5a5; }
+  button.active-pill { background: var(--accent-glow); border-color: var(--accent); color: var(--accent-2); }
+
+  .status-strip {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    padding: 8px 14px; background: #141c17; border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 10px; border-radius: 999px;
+    background: var(--panel-2); border: 1px solid var(--border);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+  .dot.ok { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+  .tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    padding: 10px 14px 4px; max-width: 980px; width: 100%; margin: 0 auto;
+  }
+  .tab-btn {
+    padding: 9px 6px; text-align: center; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--border);
+    color: var(--muted); font-size: 12.5px; font-weight: 700;
+  }
+  .tab-btn.active {
+    background: var(--accent-glow); border-color: var(--accent); color: var(--accent-2);
+  }
+
+  main {
+    max-width: 980px; width: 100%; margin: 0 auto;
+    padding: 10px 14px 28px; flex: 1;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .tab-pane { display: none; flex-direction: column; gap: 12px; }
+  .tab-pane.active { display: flex; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 13px; padding: 13px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card-hdr {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    font-size: 12.5px; font-weight: 800; color: #d5e8da; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+
+  /* Hotbar */
+  .hotbar { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
+  .hb-slot {
+    padding: 9px 0; text-align: center; border-radius: 8px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    font-size: 13px; font-weight: 800; color: var(--muted); cursor: pointer;
+  }
+  .hb-slot.active { background: var(--accent-glow); border-color: var(--accent); color: var(--accent-2); }
+
+  /* Virtual Touch Gamepad */
+  .touch-pad {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: center;
+    padding: 6px 0;
+  }
+  .touch-dpad {
+    display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 52px);
+    gap: 6px; justify-content: center;
+  }
+  .touch-actions {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  }
+  .t-btn {
+    border-radius: 12px; border: 1px solid #3c5245;
+    background: #233029; color: var(--text);
+    font-size: 14px; font-weight: 800; min-height: 48px;
+    display: grid; place-items: center; touch-action: none;
+  }
+  .t-btn.pressed { background: var(--accent); color: #081307; border-color: #d6ffbd; }
+  .t-btn.ok { background: #2c4a32; border-color: #5ca937; }
+  .t-btn.shift { background: #644a14; border-color: #b58420; }
+
+  /* Live chips */
+  .live-chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; align-items: center; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 7px; font-size: 12px; font-weight: 700;
+    background: var(--accent-glow); border: 1px solid var(--accent); color: var(--accent-2);
+  }
+  .chip.phys { background: rgba(56, 189, 248, 0.18); border-color: var(--cyan); color: #bae6fd; }
+  .chip.amber { background: rgba(245, 158, 11, 0.18); border-color: var(--amber); color: #fde68a; }
+
+  /* NumWorks keyboard */
+  .nw-kbd { display: flex; flex-direction: column; gap: 7px; }
+  .nw-row-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .nw-row-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .nw-key {
+    min-height: 38px; padding: 3px 2px; border-radius: 7px;
+    border: 1px solid #38493f; background: #222c26; color: #eef5f0;
+    font-size: 11.5px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .nw-key.k-shift { background: #694d14; border-color: #b58420; color: #fef3c7; }
+  .nw-key.k-num { background: #dce5df; color: #161d19; border-color: #b8c5bd; }
+  .nw-key.k-exe { background: #2a4732; border-color: #5ca937; color: #d8ffdf; }
+  .nw-key.bound-sel { box-shadow: 0 0 0 2px var(--amber); }
+  .nw-key.live-v { background: var(--accent) !important; color: #071206 !important; border-color: #dbffc4 !important; }
+  .nw-key .bt {
+    font-size: 8.5px; margin-top: 1px; padding: 0 3px; border-radius: 3px;
+    background: rgba(115, 196, 75, 0.25); color: #aef088; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .nw-key.k-num .bt { background: #1d2d22; color: #8ee363; }
+
+  .setting-row {
+    display: grid; grid-template-columns: 120px 1fr 42px; align-items: center; gap: 10px;
+    font-size: 12.5px; color: var(--muted);
+  }
+  input[type="range"] { accent-color: var(--accent); width: 100%; }
+
+  .bind-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 9px; }
+  .bind-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-bottom: 1px solid #212d26; font-size: 12.5px; cursor: pointer;
+  }
+  .bind-item.selected { background: rgba(245, 158, 11, 0.15); }
+  .bind-item.pressed { color: var(--accent-2); font-weight: 700; }
+
+  .net-log {
+    font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+    background: #111714; border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px; max-height: 220px; overflow-y: auto; line-height: 1.5; color: #c4d8cb;
+  }
+  .warn-box {
+    display: none; padding: 10px 12px; border-radius: 10px;
+    background: rgba(239, 68, 68, 0.14); border: 1px solid var(--red);
+    color: #fecaca; font-size: 12.5px; line-height: 1.4;
+  }
+  .warn-box.show { display: block; }
+  .toast {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(10px);
+    padding: 9px 15px; border-radius: 10px; background: #1c2d21; border: 1px solid var(--accent);
+    color: #e4fce2; font-size: 13px; font-weight: 600; opacity: 0; transition: 0.2s; pointer-events: none; z-index: 99;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">M</div>
+    <div>
+      <h1>MintPad WebUSB</h1>
+      <small>Manette &amp; Internet MintNet pour NumWorks — sans PC</small>
+    </div>
+  </div>
+  <div class="hdr-actions">
+    <button id="connectBtn" class="primary">Connecter NumWorks (USB)</button>
+    <button id="dfuBtn" style="display:none;">Mode DFU</button>
+  </div>
+</header>
+
+<div class="status-strip">
+  <div class="pill"><span class="dot" id="usbDot"></span><span id="usbText">NumWorks déconnectée</span></div>
+  <div class="pill"><span class="dot" id="gpDot"></span><span id="gpText">Aucune manette Bluetooth/USB</span></div>
+  <div class="pill"><span class="dot ok" id="netDot"></span><span id="netText">Passerelle MintNet prête</span></div>
+</div>
+
+<div class="warn-box" id="noWebUsbWarn" style="margin:10px 14px 0;">
+  <b>WebUSB indisponible dans ce navigateur.</b> Ouvre cette page dans <b>Google Chrome</b> (ou Edge) sur Android / PC en <b>HTTPS</b>. (Safari / iOS ne supportent pas WebUSB.)
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="play">Jouer</button>
+  <button class="tab-btn" data-tab="bind">Binder</button>
+  <button class="tab-btn" data-tab="net">MintNet</button>
+  <button class="tab-btn" data-tab="help">Aide</button>
+</div>
+
+<main>
+  <!-- TAB 1: PLAY -->
+  <section class="tab-pane active" id="tab-play">
+    <div class="card">
+      <div class="card-hdr">
+        <span>Profil actif</span>
+        <select id="playProfileSelect"></select>
+      </div>
+      <div id="playProfileDesc" style="font-size:12px;color:var(--muted);"></div>
+      <div class="live-chips" id="liveKeysBar">
+        <span style="font-size:12px;color:var(--muted);">Appuie sur ta manette ou utilise les boutons tactiles ci-dessous...</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <span>Hotbar NumBlocks (LB/RB ou clic direct)</span>
+        <span id="hbLabel" style="color:var(--accent-2);">Slot 1</span>
+      </div>
+      <div class="hotbar" id="hotbarGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <span>Manette tactile directe (secours / sans manette)</span>
+        <span style="font-size:11px;color:var(--muted);text-transform:none;">Multi-touch actif</span>
+      </div>
+      <div class="touch-pad">
+        <div class="touch-dpad">
+          <div></div>
+          <button class="t-btn" data-tkey="up">▲</button>
+          <div></div>
+          <button class="t-btn" data-tkey="left">◄</button>
+          <button class="t-btn ok" data-tkey="ok">OK</button>
+          <button class="t-btn" data-tkey="right">►</button>
+          <div></div>
+          <button class="t-btn" data-tkey="down">▼</button>
+          <div></div>
+        </div>
+        <div class="touch-actions">
+          <button class="t-btn ok" data-tkey="ok">OK / Miner</button>
+          <button class="t-btn" data-tkey="back">Back / Poser</button>
+          <button class="t-btn shift" data-tkey="shift">Shift / Saut</button>
+          <button class="t-btn" data-tkey="alpha">Alpha / Sneak</button>
+          <button class="t-btn" data-tkey="var">Var / Inv.</button>
+          <button class="t-btn" data-tkey="exe">EXE</button>
+          <button class="t-btn" data-tkey="ans">Ans / Pause</button>
+          <button class="t-btn" data-tkey="home">Home</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: BIND -->
+  <section class="tab-pane" id="tab-bind">
+    <div class="card">
+      <div class="card-hdr">
+        <span>Profils &amp; Calibration</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="newProfBtn">+ Nouveau</button>
+          <button id="dupProfBtn">Copier</button>
+          <button id="delProfBtn" class="danger">Suppr.</button>
+          <button id="resetProfBtn" class="danger">Défauts</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <select id="bindProfileSelect" style="flex:1;min-width:170px;"></select>
+        <select id="labelStyleSelect">
+          <option value="uni">Universel</option>
+          <option value="xbox">Xbox</option>
+          <option value="ps">PlayStation</option>
+          <option value="switch">Switch</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <span>Zone morte sticks</span>
+        <input type="range" id="dzRange" min="5" max="65" value="24">
+        <span id="dzVal">24%</span>
+      </div>
+      <div class="setting-row">
+        <span>Seuil gâchettes</span>
+        <input type="range" id="trigRange" min="10" max="90" value="30">
+        <span id="trigVal">30%</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <span>Assignation : <span id="selInpName" style="color:var(--amber);"></span></span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="listenBtn" class="primary">Écouter manette</button>
+          <button id="comboToggleBtn">+ Combo</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <select id="inpSelect" style="flex:1;min-width:140px;"></select>
+        <button id="hbPrevBtn">Hotbar −</button>
+        <button id="hbNextBtn">Hotbar +</button>
+        <select id="turboSel">
+          <option value="0">Turbo Off</option>
+          <option value="6">Turbo 6Hz</option>
+          <option value="12">Turbo 12Hz</option>
+          <option value="20">Turbo 20Hz</option>
+        </select>
+        <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;">
+          <input type="checkbox" id="toggleChk"> Maintien
+        </label>
+        <button id="clearInpBtn" class="danger">Effacer</button>
+      </div>
+      <div class="nw-kbd" id="nwKbd"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr"><span>Liste complète des binds</span></div>
+      <div class="bind-list" id="bindList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: MINTNET -->
+  <section class="tab-pane" id="tab-net">
+    <div class="card">
+      <div class="card-hdr">
+        <span>Passerelle Internet USB (MintNet)</span>
+        <label style="font-size:12px;text-transform:none;display:inline-flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="mintNetEnable" checked> Passerelle active
+        </label>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);line-height:1.45;">
+        Quand ta NumWorks est reliée en USB-C à ce téléphone (ou PC), elle profite automatiquement de ta connexion <b>4G/5G/Wi-Fi</b> et de l'<b>heure réelle</b> ! Ouvre le <b>Terminal</b> sur Mint-OS et tape :
+      </p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;font-size:12px;">
+        <div class="pill"><code>meteo Paris</code> — météo en direct</div>
+        <div class="pill"><code>wiki NumWorks</code> — Wikipédia FR</div>
+        <div class="pill"><code>ping google.com</code> — vraie latence</div>
+        <div class="pill"><code>curl api.ipify.org</code> — requête HTTP</div>
+        <div class="pill"><code>ip</code> / <code>date</code> — état usb0 &amp; heure</div>
+      </div>
+      <div class="card-hdr" style="margin-top:4px;"><span>Journal MintNet en direct</span></div>
+      <div class="net-log" id="netLog">En attente d'une commande réseau depuis Mint-OS...</div>
+    </div>
+  </section>
+
+  <!-- TAB 4: HELP -->
+  <section class="tab-pane" id="tab-help">
+    <div class="card" style="font-size:13px;line-height:1.55;color:#cfe0d4;">
+      <div class="card-hdr"><span>Mode d'emploi Android (sans PC)</span></div>
+      <ol style="padding-left:18px;display:flex;flex-direction:column;gap:8px;">
+        <li>Allume ta <b>NumWorks N0120</b> sur le <b>Slot B (Mint-OS)</b> et valide l'avertissement initial.</li>
+        <li>Connecte ta <b>manette</b> (Xbox, PS4/PS5 DualSense, Switch Pro) en <b>Bluetooth</b> à ton téléphone Android.</li>
+        <li>Branche la NumWorks au téléphone avec un <b>câble USB-C ↔ USB-C</b> (ou adaptateur OTG). *(Sur certains téléphones Oppo/Xiaomi/OnePlus, active « Connexion OTG » dans les paramètres Android.)*</li>
+        <li>Appuie sur le bouton vert <b>Connecter NumWorks (USB)</b> en haut, sélectionne <b>MintPad Gamepad</b> et autorise l'accès USB.</li>
+        <li>Astuce : dans le menu Chrome <b>⋮ → Ajouter à l'écran d'accueil</b> pour installer MintPad comme une vraie application Android (fonctionne même hors-ligne pour la manette !).</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const VID = 0x0483, PID = 0xA292;
+const REQ_FAST_KEYS = 0x46, REQ_SET_KEYS = 0x47, REQ_HELLO = 0x48, REQ_DFU = 0x44;
+const REQ_NET_POLL = 0x4E, REQ_NET_PUSH = 0x4F, REQ_TIME_SYNC = 0x54;
+
+const NW_KEYS = [
+  ["left",0,"◄"],["up",1,"▲"],["down",2,"▼"],["right",3,"►"],["ok",4,"OK"],["back",5,"Back"],["home",6,"Home"],
+  ["shift",12,"shift"],["alpha",13,"alpha"],["xnt",14,"x,n,t"],["var",15,"var"],["toolbox",16,"⚙"],["backspace",17,"⌫"],
+  ["exp",18,"eˣ"],["ln",19,"ln"],["log",20,"log"],["imaginary",21,"i"],["comma",22,","],["power",23,"xʸ"],
+  ["sine",24,"sin"],["cosine",25,"cos"],["tangent",26,"tan"],["pi",27,"π"],["sqrt",28,"√"],["square",29,"x²"],
+  ["seven",30,"7"],["eight",31,"8"],["nine",32,"9"],["lparen",33,"("],["rparen",34,")"],
+  ["four",36,"4"],["five",37,"5"],["six",38,"6"],["mul",39,"×"],["div",40,"÷"],
+  ["one",42,"1"],["two",43,"2"],["three",44,"3"],["plus",45,"+"],["minus",46,"−"],
+  ["zero",48,"0"],["dot",49,"."],["ee",50,"×10ˣ"],["ans",51,"Ans"],["exe",52,"EXE"]
+].map(([id, bit, label]) => ({ id, bit, label }));
+const KEY_BY_ID = Object.fromEntries(NW_KEYS.map(k => [k.id, k]));
+const BIT_TO_ID = Object.fromEntries(NW_KEYS.map(k => [k.bit, k.id]));
+const HOTBAR_KEYS = ["one","two","three","four","five","six","seven","eight","nine"];
+
+const GP_INPUTS = [
+  ["dpad_up","D-Pad ▲","D-Pad ▲","Croix ▲","D-Pad ▲"],
+  ["dpad_down","D-Pad ▼","D-Pad ▼","Croix ▼","D-Pad ▼"],
+  ["dpad_left","D-Pad ◄","D-Pad ◄","Croix ◄","D-Pad ◄"],
+  ["dpad_right","D-Pad ►","D-Pad ►","Croix ►","D-Pad ►"],
+  ["south","Sud (A/✕)","A","✕ Croix","B"],
+  ["east","Est (B/○)","B","○ Rond","A"],
+  ["west","Ouest (X/□)","X","□ Carré","Y"],
+  ["north","Nord (Y/△)","Y","△ Triangle","X"],
+  ["lb","LB / L1","LB","L1","L"],
+  ["rb","RB / R1","RB","R1","R"],
+  ["lt","LT / L2","LT","L2","ZL"],
+  ["rt","RT / R2","RT","R2","ZR"],
+  ["select","Select","View","Share","−"],
+  ["start","Start","Menu","Options","+"],
+  ["guide","Home","Xbox","PS","Home"],
+  ["l3","Clic Stick G","L3","L3","LS"],
+  ["r3","Clic Stick D","R3","R3","RS"],
+  ["ls_up","Stick G ▲","Stick G ▲","Stick G ▲","Stick G ▲"],
+  ["ls_down","Stick G ▼","Stick G ▼","Stick G ▼","Stick G ▼"],
+  ["ls_left","Stick G ◄","Stick G ◄","Stick G ◄","Stick G ◄"],
+  ["ls_right","Stick G ►","Stick G ►","Stick G ►","Stick G ►"],
+  ["rs_up","Stick D ▲","Stick D ▲","Stick D ▲","Stick D ▲"],
+  ["rs_down","Stick D ▼","Stick D ▼","Stick D ▼","Stick D ▼"],
+  ["rs_left","Stick D ◄","Stick D ◄","Stick D ◄","Stick D ◄"],
+  ["rs_right","Stick D ►","Stick D ►","Stick D ►","Stick D ►"],
+].map(([id, uni, xbox, ps, sw]) => ({ id, uni, xbox, ps, switch: sw }));
+const GP_BY_ID = Object.fromEntries(GP_INPUTS.map(g => [g.id, g]));
+
+const B = (keys, opt = {}) => ({ keys: Array.isArray(keys) ? keys : (keys ? [keys] : []), turbo: opt.turbo || 0, toggle: !!opt.toggle, special: opt.special || null });
+const DEFAULT_CFG = () => ({
+  active: "numblocks",
+  settings: { deadzone: 0.24, triggerThreshold: 0.30, labelStyle: "uni" },
+  profiles: {
+    numblocks: {
+      name: "NumBlocks (Minecraft)",
+      description: "Stick G = marcher (WASD), Stick D = caméra, RT = miner, LT = poser, A/✕ = sauter, LB/RB = hotbar 1–9.",
+      bindings: {
+        ls_up:B("comma"), ls_left:B("pi"), ls_down:B("sqrt"), ls_right:B("square"),
+        rs_up:B("up"), rs_down:B("down"), rs_left:B("left"), rs_right:B("right"),
+        dpad_up:B("up"), dpad_down:B("down"), dpad_left:B("left"), dpad_right:B("right"),
+        rt:B("ok"), lt:B("back"), south:B("shift"), east:B("alpha"),
+        north:B("var"), west:B("xnt"), lb:B([],{special:"HOTBAR_PREV"}), rb:B([],{special:"HOTBAR_NEXT"}),
+        l3:B("backspace"), r3:B("log"), start:B("ans"), select:B("exe"), guide:B("home"),
+      }
+    },
+    arcade: {
+      name: "Arcade / Tetris / Pac-Man",
+      description: "D-Pad + Stick gauche pour Tetris, Pac-Man, Donkey Kong, Crossy Road, Flappy Bird, Suika, Block Blast.",
+      bindings: {
+        dpad_up:B("up"), dpad_down:B("down"), dpad_left:B("left"), dpad_right:B("right"),
+        ls_up:B("up"), ls_down:B("down"), ls_left:B("left"), ls_right:B("right"),
+        south:B("ok"), east:B("back"), west:B("shift"), north:B("alpha"),
+        lb:B("left"), rb:B("right"), rt:B("ok"), lt:B("back"), start:B("exe"), select:B("toolbox"), guide:B("home"),
+      }
+    },
+    balatro: {
+      name: "Balatro / UNO / Cartes",
+      description: "Navigation fluide pour Balatro, UNO, Buckshot Roulette et Chess.",
+      bindings: {
+        dpad_up:B("up"), dpad_down:B("down"), dpad_left:B("left"), dpad_right:B("right"),
+        ls_up:B("up"), ls_down:B("down"), ls_left:B("left"), ls_right:B("right"),
+        south:B("ok"), east:B("back"), west:B("toolbox"), north:B("shift"),
+        lb:B("left"), rb:B("right"), rt:B("exe"), lt:B("alpha"), start:B("exe"), select:B("var"), guide:B("home"),
+      }
+    },
+    platformer: {
+      name: "Plateforme (Tomb / Doodle / Portal)",
+      description: "Tomb of the Mask, Doodle Jump, Level Devil, Portal, Chrome Dino.",
+      bindings: {
+        dpad_up:B("up"), dpad_down:B("down"), dpad_left:B("left"), dpad_right:B("right"),
+        ls_up:B("up"), ls_down:B("down"), ls_left:B("left"), ls_right:B("right"),
+        south:B("up"), east:B("back"), west:B("shift"), north:B("alpha"),
+        rt:B("ok"), lt:B("back"), lb:B("left"), rb:B("right"), start:B("ok"), select:B("back"), guide:B("home"),
+      }
+    },
+    mintos: {
+      name: "Bureau Mint-OS (Curseur)",
+      description: "Contrôle le pointeur de souris Linux Mint, menus et fenêtres à la manette.",
+      bindings: {
+        ls_up:B("up"), ls_down:B("down"), ls_left:B("left"), ls_right:B("right"),
+        dpad_up:B("up"), dpad_down:B("down"), dpad_left:B("left"), dpad_right:B("right"),
+        south:B("ok"), east:B("back"), west:B("shift"), north:B("alpha"),
+        lb:B("toolbox"), rb:B("var"), rt:B("ok"), lt:B("back"), start:B("exe"), select:B("backspace"), guide:B("home"),
+      }
+    }
+  }
+});
+
+let CFG = loadCfg();
+let SEL_INP = "south";
+let LISTEN = false;
+let COMBO_MODE = false;
+let TOUCH_KEYS = new Set();
+let PREV_ACTIVE = new Set();
+let TOGGLED = {};
+let TURBO_T0 = {};
+let HOTBAR_IDX = 0;
+let HOTBAR_PULSE_BIT = null, HOTBAR_PULSE_UNTIL = 0;
+
+let USB_DEV = null;
+let USB_BUSY = false;
+let LAST_SENT_MASK = -1n;
+let LAST_SEND_TS = 0, LAST_PING_TS = 0, LAST_NET_TS = 0, LAST_TIME_TS = 0;
+let CONSEC_ERR = 0;
+let PHYS_MASK = 0n;
+let NET_INFLIGHT = null;
+let NET_READY = null; // { id, payload: Uint8Array }
+let NET_LOG = [];
+let WAKE_LOCK = null;
+
+function loadCfg() {
+  try {
+    const raw = localStorage.getItem("mintpad_web_cfg_v1");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.profiles && Object.keys(parsed.profiles).length) return parsed;
+    }
+  } catch {}
+  return DEFAULT_CFG();
+}
+function saveCfg() {
+  localStorage.setItem("mintpad_web_cfg_v1", JSON.stringify(CFG));
+}
+function prof() { return CFG.profiles[CFG.active]; }
+function inpName(id) {
+  const g = GP_BY_ID[id];
+  return g ? (g[CFG.settings.labelStyle] || g.uni) : id;
+}
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+// --- MintNet Gateway (browser fetch -> NumWorks usb0) ---
+function asciiClean(txt, width = 42, maxBytes = 498) {
+  const norm = (txt || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  const safe = norm.replace(/\r\n?/g, "\n").replace(/[^\x20-\x7E\n]/g, " ");
+  const lines = [];
+  for (const raw of safe.split("\n")) {
+    const s = raw.replace(/[ \t]+/g, " ").trim();
+    if (!s) continue;
+    let cur = s;
+    while (cur.length > width && lines.length < 12) {
+      let cut = cur.lastIndexOf(" ", width);
+      if (cut < 12) cut = width;
+      lines.push(cur.slice(0, cut).trim());
+      cur = cur.slice(cut).trim();
+    }
+    if (cur && lines.length < 12) lines.push(cur);
+    if (lines.length >= 12) break;
+  }
+  return lines.join("\n").slice(0, maxBytes);
+}
+
+async function execMintNet(cmd, query) {
+  const q = (query || "").trim();
+  const cmdLabel = ({1:"ping",2:"curl",3:"wiki",4:"meteo"})[cmd] || String(cmd);
+  const ts = new Date().toLocaleTimeString("fr-FR", { hour12: false });
+  const entry = { ts, cmd: cmdLabel, q, st: "..." };
+  NET_LOG.unshift(entry);
+  if (NET_LOG.length > 14) NET_LOG.pop();
+  renderNetLog();
+  try {
+    if (cmd === 1) { // PING (3 timed no-cors fetches)
+      const host = q.replace(/^https?:\/\//i, "").split("/")[0] || "numworks.com";
+      const lines = [`PING ${host} via Android MintNet`];
+      const times = [];
+      for (let i = 1; i <= 3; i++) {
+        const t0 = performance.now();
+        try {
+          await fetch(`https://${host}/favicon.ico?_=${Date.now()}`, { mode: "no-cors", cache: "no-store" });
+          const dt = (performance.now() - t0).toFixed(1);
+          times.push(parseFloat(dt));
+          lines.push(`seq=${i} https temps=${dt} ms`);
+        } catch {
+          lines.push(`seq=${i} echec`);
+        }
+      }
+      if (times.length) {
+        const avg = (times.reduce((a,b)=>a+b,0)/times.length).toFixed(1);
+        lines.push(`--- ${times.length}/3 recu, moy ${avg} ms ---`);
+        entry.st = "OK"; renderNetLog();
+        return [0, asciiClean(lines.join("\n"))];
+      }
+      entry.st = "Erreur"; renderNetLog();
+      return [1, asciiClean(lines.join("\n"))];
+    }
+    if (cmd === 2) { // CURL
+      const url = /^https?:\/\//i.test(q) ? q : `https://${q}`;
+      const res = await fetch(url);
+      let txt = await res.text();
+      if (/<html/i.test(txt.slice(0, 200))) {
+        txt = txt.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ");
+      }
+      entry.st = "OK"; renderNetLog();
+      return [0, asciiClean(txt) || `HTTP ${res.status}`];
+    }
+    if (cmd === 3) { // WIKI FR
+      const fetchSum = async (t) => fetch(`https://fr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t.replace(/ /g, "_"))}`);
+      let res = await fetchSum(q);
+      if (res.status === 404) {
+        const sr = await fetch(`https://fr.wikipedia.org/w/api.php?action=opensearch&limit=1&format=json&origin=*&search=${encodeURIComponent(q)}`);
+        const sdata = await sr.json();
+        if (sdata[1] && sdata[1][0]) res = await fetchSum(sdata[1][0]);
+      }
+      if (!res.ok) { entry.st = "404"; renderNetLog(); return [1, asciiClean(`Wiki: '${q}' introuvable`)]; }
+      const d = await res.json();
+      entry.st = "OK"; renderNetLog();
+      return [0, asciiClean(`[${d.title || q}]\n${d.extract || "Pas de resume."}`)];
+    }
+    if (cmd === 4) { // METEO (Open-Meteo)
+      const gr = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&format=json&name=${encodeURIComponent(q || "Paris")}`);
+      const gd = await gr.json();
+      if (!gd.results || !gd.results.length) { entry.st = "404"; renderNetLog(); return [1, asciiClean(`Meteo: '${q}' introuvable`)]; }
+      const c = gd.results[0];
+      const wr = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude}&longitude=${c.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+      const wd = await wr.json();
+      const cur = wd.current || {}, dly = wd.daily || {};
+      const wm = {0:"Ciel degage",1:"Peu nuageux",2:"Partiellement nuageux",3:"Couvert",45:"Brouillard",51:"Bruine",61:"Pluie faible",63:"Pluie",65:"Pluie forte",71:"Neige",80:"Averses",95:"Orage"};
+      const txt = `Meteo ${c.name} (${c.country_code || ""})\n${wm[cur.weather_code] || "Temps variable"}\nTemp: ${cur.temperature_2m} C (ressenti ${cur.apparent_temperature} C)\nMin/Max: ${(dly.temperature_2m_min||["?"])[0]} C / ${(dly.temperature_2m_max||["?"])[0]} C\nVent: ${cur.wind_speed_10m} km/h | Hum: ${cur.relative_humidity_2m}%`;
+      entry.st = "OK"; renderNetLog();
+      return [0, asciiClean(txt)];
+    }
+    entry.st = "Erreur"; renderNetLog();
+    return [1, "Commande MintNet inconnue"];
+  } catch (err) {
+    entry.st = "Erreur"; renderNetLog();
+    return [1, asciiClean("Erreur reseau (CORS/offline): " + (err.message || err))];
+  }
+}
+
+function renderNetLog() {
+  const el = document.getElementById("netLog");
+  if (!NET_LOG.length) return;
+  el.innerHTML = NET_LOG.map(e =>
+    `<div><span style="color:#6d8476">${e.ts}</span> <b style="color:var(--accent-2)">${e.cmd}</b> ${e.q} <span style="color:${e.st==='OK'?'var(--accent)':e.st==='...'?'var(--amber)':'var(--red)'}">[${e.st}]</span></div>`
+  ).join("");
+}
+
+// --- WebUSB ---
+async function openDevice(dev) {
+  await dev.open();
+  if (!dev.configuration) await dev.selectConfiguration(1);
+  await dev.claimInterface(0);
+  const t0 = performance.now();
+  const hi = await dev.controlTransferIn({ requestType: "vendor", recipient: "device", request: REQ_HELLO, value: 0, index: 0 }, 24);
+  const dt = (performance.now() - t0).toFixed(1);
+  if (hi.status !== "ok" || hi.data.byteLength < 8) throw new Error("Handshake MintPad invalide");
+  const sig = new TextDecoder().decode(new Uint8Array(hi.data.buffer, 0, 8));
+  if (sig !== "MINTPAD1") throw new Error("Signature inattendue: " + sig);
+  USB_DEV = dev;
+  LAST_SENT_MASK = -1n;
+  CONSEC_ERR = 0;
+  await syncTime();
+  setUsbUi(true, `NumWorks connectée · ${dt} ms`);
+  document.getElementById("connectBtn").textContent = "Déconnecter";
+  document.getElementById("dfuBtn").style.display = "inline-block";
+  try { if (navigator.wakeLock) WAKE_LOCK = await navigator.wakeLock.request("screen"); } catch {}
+  toast("NumWorks connectée en USB !");
+}
+
+async function syncTime() {
+  if (!USB_DEV) return;
+  const d = new Date();
+  const minOfDay = d.getHours() * 60 + d.getMinutes();
+  const packed = (((Math.max(2000, Math.min(2127, d.getFullYear())) - 2000) & 0x7F) << 9) |
+                 (((d.getMonth() + 1) & 0x0F) << 5) | (d.getDate() & 0x1F);
+  await USB_DEV.controlTransferOut({ requestType: "vendor", recipient: "device", request: REQ_TIME_SYNC, value: minOfDay, index: packed });
+  LAST_TIME_TS = performance.now();
+}
+
+async function disconnectUsb(msg = "NumWorks déconnectée") {
+  const dev = USB_DEV;
+  USB_DEV = null;
+  NET_INFLIGHT = null; NET_READY = null;
+  if (dev) { try { await dev.close(); } catch {} }
+  if (WAKE_LOCK) { try { await WAKE_LOCK.release(); } catch {} WAKE_LOCK = null; }
+  setUsbUi(false, msg);
+  document.getElementById("connectBtn").textContent = "Connecter NumWorks (USB)";
+  document.getElementById("dfuBtn").style.display = "none";
+}
+
+function setUsbUi(ok, text) {
+  document.getElementById("usbDot").className = "dot " + (ok ? "ok" : "");
+  document.getElementById("usbText").textContent = text;
+}
+
+async function sendKeyMask(mask) {
+  if (!USB_DEV) return;
+  const hi = Number((mask >> 32n) & 0xFFFFFFFFn);
+  if (hi === 0) {
+    const lo = Number(mask & 0xFFFFFFFFn);
+    await USB_DEV.controlTransferOut({
+      requestType: "vendor", recipient: "device", request: REQ_FAST_KEYS,
+      value: lo & 0xFFFF, index: (lo >>> 16) & 0xFFFF
+    });
+  } else {
+    const buf = new ArrayBuffer(8);
+    new DataView(buf).setBigUint64(0, mask, true);
+    await USB_DEV.controlTransferOut({
+      requestType: "vendor", recipient: "device", request: REQ_SET_KEYS, value: 0, index: 0
+    }, buf);
+  }
+}
+
+async function usbTick(mask) {
+  if (!USB_DEV || USB_BUSY) return;
+  USB_BUSY = true;
+  const now = performance.now();
+  try {
+    if (mask !== LAST_SENT_MASK || (now - LAST_SEND_TS) > 120) {
+      await sendKeyMask(mask);
+      LAST_SENT_MASK = mask;
+      LAST_SEND_TS = now;
+    }
+    if (document.getElementById("mintNetEnable").checked) {
+      if (NET_READY) {
+        const p = NET_READY.payload;
+        NET_READY = null;
+        await USB_DEV.controlTransferOut({ requestType: "vendor", recipient: "device", request: REQ_NET_PUSH, value: 0, index: 0 }, p);
+        NET_INFLIGHT = null;
+      } else if ((now - LAST_NET_TS) > 200) {
+        LAST_NET_TS = now;
+        const r = await USB_DEV.controlTransferIn({ requestType: "vendor", recipient: "device", request: REQ_NET_POLL, value: 0, index: 0 }, 100);
+        if (r.status === "ok" && r.data.byteLength >= 4 && r.data.getUint8(0) === 1) {
+          const reqId = r.data.getUint8(1), cmd = r.data.getUint8(2), qlen = r.data.getUint8(3);
+          if (NET_INFLIGHT !== reqId) {
+            NET_INFLIGHT = reqId;
+            const query = new TextDecoder().decode(new Uint8Array(r.data.buffer, 4, Math.min(qlen, r.data.byteLength - 4)));
+            execMintNet(cmd, query).then(([st, text]) => {
+              const enc = new TextEncoder().encode(text.slice(0, 506));
+              const out = new Uint8Array(2 + enc.length);
+              out[0] = reqId & 0xFF; out[1] = st & 0xFF; out.set(enc, 2);
+              NET_READY = { id: reqId, payload: out };
+            });
+          }
+        }
+      }
+    }
+    if ((now - LAST_PING_TS) > 350) {
+      const t0 = performance.now();
+      const hi = await USB_DEV.controlTransferIn({ requestType: "vendor", recipient: "device", request: REQ_HELLO, value: 0, index: 0 }, 24);
+      const dt = (performance.now() - t0).toFixed(1);
+      LAST_PING_TS = now;
+      if (hi.status === "ok" && hi.data.byteLength >= 24) {
+        PHYS_MASK = hi.data.getBigUint64(8, true);
+        setUsbUi(true, `NumWorks connectée · ${dt} ms`);
+      }
+    }
+    if ((now - LAST_TIME_TS) > 60000) await syncTime();
+    CONSEC_ERR = 0;
+  } catch (e) {
+    CONSEC_ERR++;
+    if (CONSEC_ERR >= 5) await disconnectUsb("NumWorks déconnectée");
+  } finally {
+    USB_BUSY = false;
+  }
+}
+
+// --- Gamepad + Mapping Engine ---
+const STD_BTN = ["south","east","west","north","lb","rb",null,null,"select","start","l3","r3","dpad_up","dpad_down","dpad_left","dpad_right","guide"];
+
+function readGamepadInputs() {
+  const active = new Set();
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let pad = null;
+  for (const p of pads) { if (p && p.connected) { pad = p; break; } }
+  const gpDot = document.getElementById("gpDot"), gpText = document.getElementById("gpText");
+  if (!pad) {
+    gpDot.className = "dot"; gpText.textContent = "Aucune manette Bluetooth/USB";
+    return active;
+  }
+  gpDot.className = "dot ok"; gpText.textContent = (pad.id || "Manette").slice(0, 32);
+  const dz = CFG.settings.deadzone || 0.24;
+  const th = CFG.settings.triggerThreshold || 0.30;
+  STD_BTN.forEach((n, i) => { if (n && pad.buttons[i] && pad.buttons[i].pressed) active.add(n); });
+  const lt = pad.buttons[6] ? (pad.buttons[6].value || (pad.buttons[6].pressed ? 1 : 0)) : 0;
+  const rt = pad.buttons[7] ? (pad.buttons[7].value || (pad.buttons[7].pressed ? 1 : 0)) : 0;
+  if (lt >= th) active.add("lt");
+  if (rt >= th) active.add("rt");
+  const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes || [];
+  if (lx <= -dz) active.add("ls_left"); else if (lx >= dz) active.add("ls_right");
+  if (ly <= -dz) active.add("ls_up"); else if (ly >= dz) active.add("ls_down");
+  if (rx <= -dz) active.add("rs_left"); else if (rx >= dz) active.add("rs_right");
+  if (ry <= -dz) active.add("rs_up"); else if (ry >= dz) active.add("rs_down");
+  return active;
+}
+
+function frameLoop() {
+  const now = performance.now();
+  const active = readGamepadInputs();
+  const bindings = prof().bindings || {};
+
+  // Listen mode
+  if (LISTEN) {
+    for (const inp of active) {
+      if (!PREV_ACTIVE.has(inp)) {
+        SEL_INP = inp; LISTEN = false;
+        document.getElementById("listenBtn").textContent = "Écouter manette";
+        renderBindUi();
+        toast("Entrée : " + inpName(inp));
+        break;
+      }
+    }
+  }
+
+  for (const inp of active) {
+    if (!PREV_ACTIVE.has(inp)) {
+      const b = bindings[inp];
+      if (!b) continue;
+      if (b.toggle) TOGGLED[inp] = !TOGGLED[inp];
+      if (b.special === "HOTBAR_NEXT") {
+        HOTBAR_IDX = (HOTBAR_IDX + 1) % 9;
+        HOTBAR_PULSE_BIT = KEY_BY_ID[HOTBAR_KEYS[HOTBAR_IDX]].bit;
+        HOTBAR_PULSE_UNTIL = now + 60;
+        renderHotbar();
+      } else if (b.special === "HOTBAR_PREV") {
+        HOTBAR_IDX = (HOTBAR_IDX + 8) % 9;
+        HOTBAR_PULSE_BIT = KEY_BY_ID[HOTBAR_KEYS[HOTBAR_IDX]].bit;
+        HOTBAR_PULSE_UNTIL = now + 60;
+        renderHotbar();
+      }
+    }
+  }
+  PREV_ACTIVE = active;
+
+  let mask = 0n;
+  for (const kid of TOUCH_KEYS) mask |= (1n << BigInt(KEY_BY_ID[kid].bit));
+  if (HOTBAR_PULSE_BIT !== null && now < HOTBAR_PULSE_UNTIL) {
+    mask |= (1n << BigInt(HOTBAR_PULSE_BIT));
+  }
+  for (const [inp, b] of Object.entries(bindings)) {
+    if (!b || b.special || !b.keys || !b.keys.length) continue;
+    const on = b.toggle ? !!TOGGLED[inp] : active.has(inp);
+    if (!on) { delete TURBO_T0[inp]; continue; }
+    if (b.turbo > 0) {
+      if (!TURBO_T0[inp]) TURBO_T0[inp] = now;
+      if ((((now - TURBO_T0[inp]) / 1000) * b.turbo) % 1 >= 0.5) continue;
+    }
+    for (const kid of b.keys) {
+      if (KEY_BY_ID[kid]) mask |= (1n << BigInt(KEY_BY_ID[kid].bit));
+    }
+  }
+
+  usbTick(mask);
+
+  // Live UI indicators
+  const activeKeyIds = [];
+  for (const k of NW_KEYS) {
+    if ((mask >> BigInt(k.bit)) & 1n) activeKeyIds.push(k.id);
+  }
+  const bar = document.getElementById("liveKeysBar");
+  if (activeKeyIds.length || PHYS_MASK) {
+    let html = activeKeyIds.map(id => `<span class="chip">${KEY_BY_ID[id].label}</span>`).join("");
+    for (const k of NW_KEYS) {
+      if ((PHYS_MASK >> BigInt(k.bit)) & 1n) html += `<span class="chip phys">Calc: ${k.label}</span>`;
+    }
+    bar.innerHTML = html;
+  } else {
+    bar.innerHTML = `<span style="font-size:12px;color:var(--muted);">Prêt — appuie sur ta manette ou les boutons tactiles</span>`;
+  }
+  document.querySelectorAll(".nw-key").forEach(el => {
+    const bit = BigInt(KEY_BY_ID[el.dataset.kid].bit);
+    el.classList.toggle("live-v", Boolean((mask >> bit) & 1n));
+  });
+  document.querySelectorAll(".bind-item").forEach(el => {
+    el.classList.toggle("pressed", active.has(el.dataset.inp));
+  });
+
+  requestAnimationFrame(frameLoop);
+}
+
+// --- UI builders ---
+function renderHotbar() {
+  const el = document.getElementById("hotbarGrid");
+  if (!el.children.length) {
+    for (let i = 0; i < 9; i++) {
+      const d = document.createElement("div");
+      d.className = "hb-slot"; d.textContent = i + 1;
+      d.onclick = () => {
+        HOTBAR_IDX = i;
+        HOTBAR_PULSE_BIT = KEY_BY_ID[HOTBAR_KEYS[i]].bit;
+        HOTBAR_PULSE_UNTIL = performance.now() + 70;
+        renderHotbar();
+      };
+      el.appendChild(d);
+    }
+  }
+  [...el.children].forEach((c, i) => c.classList.toggle("active", i === HOTBAR_IDX));
+  document.getElementById("hbLabel").textContent = "Slot " + (HOTBAR_IDX + 1);
+}
+
+function buildNwKeyboard() {
+  const wrap = document.getElementById("nwKbd");
+  wrap.innerHTML = "";
+  const rows = [
+    ["left","up","down","right","ok","back"],
+    ["shift","alpha","xnt","var","toolbox","backspace"],
+    ["exp","ln","log","imaginary","comma","power"],
+    ["sine","cosine","tangent","pi","sqrt","square"],
+    ["seven","eight","nine","lparen","rparen"],
+    ["four","five","six","mul","div"],
+    ["one","two","three","plus","minus"],
+    ["zero","dot","ee","ans","exe"],
+    ["home"]
+  ];
+  for (const r of rows) {
+    const div = document.createElement("div");
+    div.className = r.length === 5 ? "nw-row-5" : "nw-row-6";
+    for (const id of r) {
+      const k = KEY_BY_ID[id];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const cls = id === "shift" ? "k-shift" : id === "exe" ? "k-exe" : (["zero","one","two","three","four","five","six","seven","eight","nine","dot","ee"].includes(id) ? "k-num" : "");
+      btn.className = "nw-key " + cls;
+      btn.dataset.kid = id;
+      if (id === "home") btn.style.gridColumn = "span 6";
+      btn.innerHTML = `<span>${k.label}</span><span class="bt" style="display:none"></span>`;
+      btn.onclick = (ev) => {
+        const p = prof();
+        const cur = p.bindings[SEL_INP] || B([]);
+        let keys = (COMBO_MODE || ev.shiftKey) ? [...cur.keys] : [];
+        if (keys.includes(id)) keys = keys.filter(x => x !== id); else keys.push(id);
+        p.bindings[SEL_INP] = { ...cur, keys, special: null };
+        saveCfg(); renderBindUi();
+        toast(`${inpName(SEL_INP)} → ${keys.map(x => KEY_BY_ID[x].label).join(" + ")}`);
+      };
+      div.appendChild(btn);
+    }
+    wrap.appendChild(div);
+  }
+}
+
+function renderProfiles() {
+  for (const selId of ["playProfileSelect", "bindProfileSelect"]) {
+    const sel = document.getElementById(selId);
+    sel.innerHTML = "";
+    for (const [pid, p] of Object.entries(CFG.profiles)) {
+      const o = document.createElement("option");
+      o.value = pid; o.textContent = p.name; o.selected = pid === CFG.active;
+      sel.appendChild(o);
+    }
+  }
+  document.getElementById("playProfileDesc").textContent = prof().description || "";
+}
+
+function renderBindUi() {
+  renderProfiles();
+  document.getElementById("selInpName").textContent = inpName(SEL_INP);
+  const inpSel = document.getElementById("inpSelect");
+  inpSel.innerHTML = GP_INPUTS.map(g => `<option value="${g.id}" ${g.id===SEL_INP?"selected":""}>${inpName(g.id)}</option>`).join("");
+
+  const b = prof().bindings[SEL_INP] || B([]);
+  document.getElementById("turboSel").value = String(b.turbo || 0);
+  document.getElementById("toggleChk").checked = !!b.toggle;
+
+  const keyToInps = {};
+  for (const [inp, entry] of Object.entries(prof().bindings)) {
+    for (const kid of (entry.keys || [])) (keyToInps[kid] ||= []).push(inpName(inp).split(" ")[0]);
+  }
+  const selKeys = new Set(b.keys || []);
+  document.querySelectorAll(".nw-key").forEach(el => {
+    const kid = el.dataset.kid;
+    const bt = el.querySelector(".bt");
+    const list = keyToInps[kid] || [];
+    bt.style.display = list.length ? "inline-block" : "none";
+    bt.textContent = list.slice(0, 2).join("·");
+    el.classList.toggle("bound-sel", selKeys.has(kid));
+  });
+
+  const listEl = document.getElementById("bindList");
+  listEl.innerHTML = GP_INPUTS.map(g => {
+    const e = prof().bindings[g.id];
+    let val = `<span style="color:var(--muted)">—</span>`;
+    if (e && e.special) val = `<span class="chip">${e.special==="HOTBAR_NEXT"?"Hotbar +":"Hotbar −"}</span>`;
+    else if (e && e.keys && e.keys.length) val = e.keys.map(k => `<span class="chip">${KEY_BY_ID[k]?.label||k}</span>`).join(" ");
+    if (e && e.turbo) val += ` <span class="chip amber">${e.turbo}Hz</span>`;
+    if (e && e.toggle) val += ` <span class="chip amber">Maintien</span>`;
+    return `<div class="bind-item ${g.id===SEL_INP?"selected":""}" data-inp="${g.id}"><span>${inpName(g.id)}</span><div>${val}</div></div>`;
+  }).join("");
+  listEl.querySelectorAll(".bind-item").forEach(row => {
+    row.onclick = () => { SEL_INP = row.dataset.inp; renderBindUi(); };
+  });
+
+  const dz = Math.round((CFG.settings.deadzone || 0.24) * 100);
+  const tr = Math.round((CFG.settings.triggerThreshold || 0.30) * 100);
+  document.getElementById("dzRange").value = dz; document.getElementById("dzVal").textContent = dz + "%";
+  document.getElementById("trigRange").value = tr; document.getElementById("trigVal").textContent = tr + "%";
+  document.getElementById("labelStyleSelect").value = CFG.settings.labelStyle || "uni";
+}
+
+// --- Wiring ---
+if (!navigator.usb) {
+  document.getElementById("noWebUsbWarn").classList.add("show");
+} else {
+  navigator.usb.addEventListener("disconnect", (e) => {
+    if (USB_DEV && e.device === USB_DEV) disconnectUsb("Câble USB débranché");
+  });
+  navigator.usb.getDevices().then(devs => {
+    const match = devs.find(d => d.vendorId === VID && d.productId === PID);
+    if (match) openDevice(match).catch(() => {});
+  });
+}
+
+document.getElementById("connectBtn").onclick = async () => {
+  if (USB_DEV) { await disconnectUsb(); return; }
+  if (!navigator.usb) { toast("Ouvre dans Chrome / Edge (HTTPS)"); return; }
+  try {
+    const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
+    await openDevice(dev);
+  } catch (e) {
+    if (e.name !== "NotFoundError") toast("Erreur USB : " + (e.message || e));
+  }
+};
+
+document.getElementById("dfuBtn").onclick = async () => {
+  if (!USB_DEV) return;
+  try {
+    await USB_DEV.controlTransferOut({ requestType: "vendor", recipient: "device", request: REQ_DFU, value: 0, index: 0 });
+    await disconnectUsb("Calculatrice passée en mode DFU");
+    toast("Mode DFU activé sur la calculatrice");
+  } catch {}
+};
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + btn.dataset.tab));
+  };
+});
+
+// Touch gamepad multi-touch
+document.querySelectorAll("[data-tkey]").forEach(btn => {
+  const kid = btn.dataset.tkey;
+  const down = (e) => { e.preventDefault(); TOUCH_KEYS.add(kid); btn.classList.add("pressed"); };
+  const up = (e) => { e.preventDefault(); TOUCH_KEYS.delete(kid); btn.classList.remove("pressed"); };
+  btn.addEventListener("pointerdown", down);
+  btn.addEventListener("pointerup", up);
+  btn.addEventListener("pointercancel", up);
+  btn.addEventListener("pointerleave", up);
+});
+
+// Profile & bind controls
+for (const id of ["playProfileSelect", "bindProfileSelect"]) {
+  document.getElementById(id).onchange = (e) => {
+    CFG.active = e.target.value; TOGGLED = {}; saveCfg(); renderBindUi(); toast("Profil : " + prof().name);
+  };
+}
+document.getElementById("inpSelect").onchange = (e) => { SEL_INP = e.target.value; renderBindUi(); };
+document.getElementById("listenBtn").onclick = () => {
+  LISTEN = !LISTEN;
+  document.getElementById("listenBtn").textContent = LISTEN ? "Appuie sur un bouton..." : "Écouter manette";
+};
+document.getElementById("comboToggleBtn").onclick = (e) => {
+  COMBO_MODE = !COMBO_MODE;
+  e.target.classList.toggle("active-pill", COMBO_MODE);
+  toast(COMBO_MODE ? "Mode Combo actif : ajoute plusieurs touches" : "Mode Touche unique");
+};
+document.getElementById("hbPrevBtn").onclick = () => { prof().bindings[SEL_INP] = B([], { special: "HOTBAR_PREV" }); saveCfg(); renderBindUi(); };
+document.getElementById("hbNextBtn").onclick = () => { prof().bindings[SEL_INP] = B([], { special: "HOTBAR_NEXT" }); saveCfg(); renderBindUi(); };
+document.getElementById("turboSel").onchange = (e) => { const b = prof().bindings[SEL_INP] || B([]); b.turbo = parseInt(e.target.value,10)||0; prof().bindings[SEL_INP]=b; saveCfg(); renderBindUi(); };
+document.getElementById("toggleChk").onchange = (e) => { const b = prof().bindings[SEL_INP] || B([]); b.toggle = e.target.checked; prof().bindings[SEL_INP]=b; saveCfg(); renderBindUi(); };
+document.getElementById("clearInpBtn").onclick = () => { delete prof().bindings[SEL_INP]; saveCfg(); renderBindUi(); };
+document.getElementById("dzRange").oninput = (e) => { CFG.settings.deadzone = parseInt(e.target.value,10)/100; document.getElementById("dzVal").textContent = e.target.value+"%"; saveCfg(); };
+document.getElementById("trigRange").oninput = (e) => { CFG.settings.triggerThreshold = parseInt(e.target.value,10)/100; document.getElementById("trigVal").textContent = e.target.value+"%"; saveCfg(); };
+document.getElementById("labelStyleSelect").onchange = (e) => { CFG.settings.labelStyle = e.target.value; saveCfg(); renderBindUi(); };
+document.getElementById("newProfBtn").onclick = () => {
+  const n = prompt("Nom du profil :", "Mon Profil"); if (!n || !n.trim()) return;
+  const id = "p_" + Date.now(); CFG.profiles[id] = { name: n.trim(), description: "Personnalisé", bindings: {} };
+  CFG.active = id; saveCfg(); renderBindUi();
+};
+document.getElementById("dupProfBtn").onclick = () => {
+  const n = prompt("Nom de la copie :", prof().name + " (copie)"); if (!n || !n.trim()) return;
+  const id = "p_" + Date.now(); CFG.profiles[id] = JSON.parse(JSON.stringify({ ...prof(), name: n.trim() }));
+  CFG.active = id; saveCfg(); renderBindUi();
+};
+document.getElementById("delProfBtn").onclick = () => {
+  if (Object.keys(CFG.profiles).length <= 1) return;
+  if (!confirm(`Supprimer "${prof().name}" ?`)) return;
+  delete CFG.profiles[CFG.active]; CFG.active = Object.keys(CFG.profiles)[0]; saveCfg(); renderBindUi();
+};
+document.getElementById("resetProfBtn").onclick = () => {
+  if (!confirm("Réinitialiser tous les profils ?")) return;
+  CFG = DEFAULT_CFG(); saveCfg(); renderBindUi(); toast("Profils réinitialisés");
+};
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+buildNwKeyboard();
+renderHotbar();
+renderBindUi();
+requestAnimationFrame(frameLoop);
+</script>
+</body>
+</html>
